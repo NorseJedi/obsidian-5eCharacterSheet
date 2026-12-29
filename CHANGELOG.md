@@ -2,6 +2,12 @@
 
 What each version of 5e Character Sheet brings. The release of each version on GitHub uses its section as its notes.
 
+## Unreleased
+
+### Fixes
+- **Tables in the sheet** keep their text on the left with themes that center table cells, such as AnuPpuccin.
+- **Custom items** in the inventory line up with the others.
+
 ## 1.5.0
 
 ### New

@@ -276,11 +276,13 @@
 .dnd-table-wrap { overflow-x: auto; }
 .dnd-table { width: 100%; border-collapse: collapse; }
 .dnd-table th {
-  text-align: left; font-size: var(--dnd-label-size); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+  font-size: var(--dnd-label-size); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
   color: var(--text-muted); padding: 0 var(--dnd-s1) var(--dnd-s1); border-bottom: 2px solid var(--dnd-rule); white-space: nowrap;
 }
 .dnd-table td { padding: var(--dnd-s1); border-bottom: 1px solid var(--background-modifier-border); vertical-align: middle; }
 .dnd-table tr:last-child td { border-bottom: none; }
+/* !important: some themes (AnuPpuccin) center the cells of every table, with a longer selector than ours */
+.dnd-table th, .dnd-table td { text-align: left !important; }
 
 /* inventory: fixed column widths (they add up inside the box), Item and Notes share the rest.
    Below ~560px the table scrolls sideways instead of squeezing columns on top of each other. */
@@ -288,11 +290,11 @@
 .dnd-inv th:nth-child(1) { width: 32%; }
 .dnd-inv th:nth-child(2) { width: 96px; }
 .dnd-inv th:nth-child(3) { width: 64px; }
-.dnd-inv th:nth-child(4), .dnd-inv th:nth-child(5) { width: 76px; text-align: center; }
+.dnd-inv th:nth-child(4), .dnd-inv th:nth-child(5) { width: 76px; text-align: center !important; }
 .dnd-inv th:nth-child(7) { width: 40px; }
 .dnd-inv td { overflow: hidden; }
 .dnd-inv td:nth-child(1) { text-overflow: ellipsis; }
-.dnd-inv td:nth-child(4), .dnd-inv td:nth-child(5), .dnd-inv td:nth-child(7) { text-align: center; }
+.dnd-inv td:nth-child(4), .dnd-inv td:nth-child(5), .dnd-inv td:nth-child(7) { text-align: center !important; }
 .dnd-sheet .dnd-inv .dnd-num, .dnd-sheet .dnd-inv .dnd-text { width: 100%; min-width: 0; }
 /* compact steppers inside tables: 20 + 2.4em + 20 ≈ 82px */
 .dnd-sheet .dnd-table .dnd-step { width: 20px; min-width: 20px; }
@@ -417,6 +419,8 @@
 .dnd-sheet .dnd-richtext.is-single .dnd-textarea { white-space: pre-wrap; }
 .dnd-richtext.is-single .dnd-richtext-view { min-height: var(--dnd-control-h); display: flex; align-items: center; }
 .dnd-table .dnd-richtext.is-single .dnd-richtext-view { min-height: 26px; }
+/* a custom item's name starts where the other names do; its hover box reaches into the cell's padding */
+.dnd-inv td:nth-child(1) .dnd-richtext-view { margin-left: calc(-1 * var(--dnd-s1)); padding-left: calc(var(--dnd-s1) - 1px); }
 .dnd-grid-3 .dnd-value, .dnd-prof-field .dnd-value { display: block; }
 
 /* ------------------------------------------------------- detect (settings) */
