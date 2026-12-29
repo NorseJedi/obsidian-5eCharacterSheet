@@ -116,7 +116,12 @@ export class Linker {
     }
     for (const x of data.feats) x.link = this.note("feats", x.name, x.source);
     for (const x of data.spells) x.link = this.note("spells", x.name, x.source);
-    for (const x of data.items) x.link = this.note("items", x.name, x.source);
+    for (const x of data.items) {
+      x.link = this.note("items", x.name, x.source);
+      // "+1 Longsword" has a heading in the note of "+1 Weapon"
+      const variant = !x.link && x.variant ? this.note("items", x.variant, x.source) : null;
+      if (variant) x.link = `${variant}#${x.name}`;
+    }
     for (const x of data.optionalFeatures ?? []) x.link = this.note("optional-features", x.name, x.source);
     return data;
   }

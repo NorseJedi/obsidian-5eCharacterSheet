@@ -53,6 +53,8 @@ export type RawMod = string | {
   with?: string;
   flags?: string;
   names?: string | string[];
+  /** "setProp" */
+  value?: unknown;
 };
 export type RawSpeedValue = number | boolean | { number: number };
 export type RawSpeed = number | Partial<Record<"walk" | "fly" | "swim" | "climb" | "burrow", RawSpeedValue>>;
@@ -211,6 +213,19 @@ export interface RawItem extends RawBase {
   bonusAc?: string;
   bonusWeapon?: string;
   baseItem?: string;
+  /** a pack of other items: Arrows (20) */
+  packContents?: unknown[];
+}
+/**
+ * A magic item made from any base item that fits (magicvariants.json), e.g. "+1 Weapon": `inherits` is what
+ * the base item gets, its source included. The importer copies `source` and the like from there (see variantOf).
+ */
+export interface RawMagicVariant extends RawBase {
+  /** fields of the base items it is for: one of these has to match in full */
+  requires?: Record<string, unknown>[];
+  /** fields of base items it is not for: any match leaves the base item out */
+  excludes?: Record<string, unknown>;
+  inherits?: Partial<RawItem> & { namePrefix?: string; nameSuffix?: string; nameRemove?: string; weightMult?: number };
 }
 
 // ---------------------------------------------------------------- indexes and source names
@@ -233,6 +248,7 @@ export interface RawData {
   spell: RawSpell[];
   baseitem: RawItem[];
   item: RawItem[];
+  magicvariant: RawMagicVariant[];
   optionalfeature: RawOptionalFeature[];
   /** spell class lists of official spells (spells/sources.json) */
   spellSources: SpellSourcesFile;
@@ -240,7 +256,7 @@ export interface RawData {
   sourceNames: Record<string, string>;
 }
 /** Collections of RawData that a homebrew file can add to. */
-export const HOMEBREW_COLLECTIONS = ["race", "subrace", "class", "classFeature", "subclass", "subclassFeature", "background", "feat", "spell", "baseitem", "item", "optionalfeature"] as const;
+export const HOMEBREW_COLLECTIONS = ["race", "subrace", "class", "classFeature", "subclass", "subclassFeature", "background", "feat", "spell", "baseitem", "item", "magicvariant", "optionalfeature"] as const;
 /** A 5etools homebrew file: `_meta.sources` names its books, the rest are collections like the official data's. */
 export type HomebrewJson = {
   _meta?: {

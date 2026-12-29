@@ -61,7 +61,7 @@ export interface FeatData { id: string; name: string; source: string; link: stri
   /** none in data imported before granted spells (importVersion 6) */
   spells?: AdditionalSpells[] | null }
 export interface SpellData { id: string; name: string; source: string; link: string | null; level: number; school: string; time: string; range: string; components: string; duration: string; concentration: boolean; ritual: boolean; classes: string[]; text: string }
-export interface ItemData { id: string; name: string; source: string; link: string | null; kind: "armor" | "weapon" | "gear"; armorType: string | null; ac: number | null; strength: number | null; stealth: boolean; weaponCategory: string | null; ranged: boolean; dmg1: string | null; dmg2: string | null; dmgType: string | null; properties: string[]; range: string | null; weight: number | null; value: number | null; magic: boolean; rarity: string | null; attunement: boolean; bonusAc: number; bonusWeapon: number; baseItem: string | null; /** 2024: the weapon's masteries */ mastery?: string[] }
+export interface ItemData { id: string; name: string; source: string; link: string | null; kind: "armor" | "weapon" | "gear"; armorType: string | null; ac: number | null; strength: number | null; stealth: boolean; weaponCategory: string | null; ranged: boolean; dmg1: string | null; dmg2: string | null; dmgType: string | null; properties: string[]; range: string | null; weight: number | null; value: number | null; magic: boolean; rarity: string | null; attunement: boolean; bonusAc: number; bonusWeapon: number; baseItem: string | null; /** 2024: the weapon's masteries */ mastery?: string[]; /** made from a base item and this magic item: "+1 Longsword" is a "+1 Weapon" */ variant?: string }
 /** An option of a feature choice; `id` is what a pick saves. */
 export interface ChoiceOption { id: string; name: string; source: string; text: string; link: string | null }
 /**
@@ -1371,6 +1371,8 @@ export function attacks(r: Rules, s: CharState, scores = abilityScores(r, s), gr
     const m = it.ranged ? dex : finesse ? Math.max(str, dex) : str;
     const base = it.name.replace(/^\+\d\s+/, "").toLowerCase();
     const prof = profText.includes(it.weaponCategory || "@@") || profText.includes(base) || profText.includes(base + "s")
+      // "Flame Tongue Rapier" needs the proficiency with rapiers
+      || (!!it.variant && !!it.baseItem && profText.includes(lc(it.baseItem)))
       || limited.some((w) => w.includes(it.weaponCategory || "@@") && it.properties.some((p) => w.includes(p)));
     const mastery = it.mastery?.length && mastered.has(slug(it.baseItem ?? it.name)) ? `mastery: ${it.mastery.join(", ")}` : "";
     const bonus = it.bonusWeapon || 0;

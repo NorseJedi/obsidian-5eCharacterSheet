@@ -99,7 +99,7 @@ const klass = changed("class", {
   preparedByTable(c.spellcasting, e.data);
   const counts = numbersByLevel(str(e.data, "weaponMasteries"));
   if (!counts) return;
-  const options = data.items.filter((i) => i.mastery?.length).map((i): ChoiceOption => ({ id: i.id, name: `${i.name} (${i.mastery![0]})`, source: i.source, text: "", link: null }));
+  const options = data.items.filter((i) => i.mastery?.length && !i.variant).map((i): ChoiceOption => ({ id: i.id, name: `${i.name} (${i.mastery![0]})`, source: i.source, text: "", link: null }));
   c.choices = [...c.choices ?? [], { name: "Weapon Mastery", feature: null, counts, options }];
 });
 

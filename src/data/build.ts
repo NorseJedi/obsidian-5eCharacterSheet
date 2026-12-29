@@ -7,7 +7,7 @@
 // and where the user keeps a compendium of notes.
 import type {
   AdventuresFile, BooksFile, ClassFile, FileIndex, RacesFile, RawAbility, RawBackground, RawBase, RawCell, RawClass, RawItemMastery, RawRace,
-  HomebrewJson, RawClassFeatureRef, RawData, RawEntry, RawEntryObject, RawMod, RawFeat, RawItem, RawOptionalFeature, RawOptionalProgression, RawProf, RawProfItem,
+  HomebrewJson, RawClassFeatureRef, RawData, RawEntry, RawEntryObject, RawMod, RawFeat, RawItem, RawMagicVariant, RawOptionalFeature, RawOptionalProgression, RawProf, RawProfItem,
   RawSkillChoice, RawSpeed, RawSpell, RawSubclass, RawSubclassFeature, RawSubrace, RawTableValue, SpellSourcesFile,
 } from "./fivetools.ts";
 import { HOMEBREW_COLLECTIONS } from "./fivetools.ts";
@@ -70,17 +70,18 @@ export const SOURCES_2024 = new Set(["XPHB", "XDMG", "XMM", "XScreen"]);
  * an older stamp makes the plugin ask the user to press "Import now" again.
  *   1 = 1.0.x (no stamp)   2 = Standard and Variant Human subraces   3 = copied entries completed (_copy, _mod)
  *   4 = homebrew subclass spell lists (subclassSpells)   5 = optional features and the choices of class features
- *   6 = the spells feats grant
+ *   6 = the spells feats grant   7 = magic variants of base items (magicvariants.json)
  */
-export const IMPORT_VERSION = 6;
+export const IMPORT_VERSION = 7;
 /**
  * The same, for data of the 2024 rules: its changes don't ask for a new import of 2014 data.
  *   2 = the options of class features that are class features themselves (Divine Order)
+ *   3 = magic variants of base items
  */
-export const IMPORT_VERSION_2024 = 2;
+export const IMPORT_VERSION_2024 = 3;
 /** What an import with this importer brings to data imported before it (shown when it is out of date). */
-export const IMPORT_CHANGES = "adds the options of class features to choose from on the sheet, such as Fighting Styles, Eldritch Invocations, Metamagic and maneuvers, and the spells feats grant";
-export const IMPORT_CHANGES_2024 = "adds the options of Divine Order, Primal Order, Blessed Strikes and Elemental Fury to choose from on the sheet";
+export const IMPORT_CHANGES = "adds the options of class features to choose from on the sheet, such as Fighting Styles, Eldritch Invocations, Metamagic and maneuvers, the spells feats grant, and magic weapons and armor such as a +1 Longsword";
+export const IMPORT_CHANGES_2024 = "adds the options of Divine Order, Primal Order, Blessed Strikes and Elemental Fury to choose from on the sheet, and magic weapons and armor such as a +1 Longsword";
 export const importChanges = (ruleset: string) => (ruleset === "5e-2024" ? IMPORT_CHANGES_2024 : IMPORT_CHANGES);
 /** Imported data made by an older importer (data from before the stamp counts as version 1). */
 export const importOutdated = (meta: { importVersion?: number; ruleset?: string } | undefined) => (meta?.importVersion ?? 1) < (meta?.ruleset === "5e-2024" ? IMPORT_VERSION_2024 : IMPORT_VERSION);
@@ -329,9 +330,17 @@ function modArray(arr: unknown[], m: Exclude<RawMod, string>): unknown[] {
     default: return arr;
   }
 }
-/** Apply a copy's _mod, the modes the importer understands: array edits, text replacement and "remove" (the field goes). */
+/** Apply a copy's _mod, the modes the importer understands: array edits, text replacement, "setProp" and "remove" (the field goes). "inherits.rarity" is a field of `inherits`. */
 function applyMods(x: Record<string, unknown>, mods: Record<string, RawMod | RawMod[]>) {
   for (const [prop, list] of Object.entries(mods)) for (const m0 of asList(list) as RawMod[]) {
+    const [outer, inner] = prop.split(".");
+    if (inner) {
+      // changed on a copy of its own: the original still has this object
+      const own = { ...x[outer] as Record<string, unknown> };
+      applyMods(own, { [inner]: m0 });
+      x[outer] = own;
+      continue;
+    }
     const m = typeof m0 === "string" ? { mode: m0 } : m0;
     if (m.mode === "replaceTxt") {
       if (typeof m.replace !== "string") continue;
@@ -339,6 +348,7 @@ function applyMods(x: Record<string, unknown>, mods: Record<string, RawMod | Raw
       try { re = new RegExp(m.replace, [...new Set(`g${m.flags || ""}`)].join("")); } catch { continue; }
       for (const p of prop === "*" ? ["entries", "entriesHigherLevel"] : [prop]) if (x[p] != null) x[p] = replaceText(x[p], re, m.with ?? "");
     } else if (m.mode === "remove") delete x[prop];
+    else if (m.mode === "setProp") x[prop] = m.value;
     else if (prop !== "*") x[prop] = modArray(asList(x[prop]), m);
   }
 }
@@ -374,6 +384,15 @@ function resolveCopies(raw: RawData, origin: Map<RawBase, string>) {
     };
     (raw[k] as RawBase[]) = list.map((x) => resolve(x, new Set()));
   }
+}
+/** Whether a magic variant can be made from a base item: all of one of its `requires`, none of its `excludes`. */
+function fitsVariant(b: RawItem, v: RawMagicVariant): boolean {
+  const has = ([k, want]: [string, unknown]) => {
+    const got = asList((b as unknown as Record<string, unknown>)[k]).map((x) => (typeof x === "object" && x ? (x as { uid?: string }).uid : x));
+    return asList(want).some((w) => got.includes(w));
+  };
+  // a pack, such as Arrows (20), is not an item of its own
+  return !b.packContents && (v.requires || []).some((r) => Object.entries(r).every(has)) && !Object.entries(v.excludes || {}).some(has);
 }
 /** Fold a race's only subrace into the race itself (e.g. the SRD Human, whose +1s are on its unnamed subrace). */
 function mergeSubrace(race: RaceData, sub: SubraceData) {
@@ -466,11 +485,19 @@ function indexBy<T>(list: T[], key: (x: T) => string): Map<string, T> {
 const isEntry = (k: string, x: unknown) =>
   !!x && typeof x === "object" && typeof (x as RawBase).source === "string" && (typeof (x as RawBase).name === "string" || (k === "subrace" && (x as RawBase).name == null));
 
+/** A magic variant with the fields every entry has: 5etools keeps its source, reprints and SRD flags in `inherits`. */
+function variantOf(x: unknown): unknown {
+  const v = x as RawMagicVariant | null;
+  if (!v?.inherits || typeof v.inherits !== "object") return x;
+  const { source, reprintedAs, srd, srd52 } = v.inherits;
+  return { ...Object.fromEntries(Object.entries({ source, reprintedAs, srd, srd52 }).filter(([, f]) => f !== undefined)), ...v };
+}
+
 /** the files of an official data folder as they read without one: no entries (new lists on each read) */
 const noData = (rel: string): unknown => ({
   "races.json": { race: [], subrace: [] }, "backgrounds.json": { background: [] }, "feats.json": { feat: [] },
   "items-base.json": { baseitem: [] }, "items.json": { item: [] }, "books.json": { book: [] }, "adventures.json": { adventure: [] },
-  "optionalfeatures.json": { optionalfeature: [] },
+  "optionalfeatures.json": { optionalfeature: [] }, "magicvariants.json": { magicvariant: [] },
 }[rel] ?? {});
 
 /**
@@ -489,6 +516,10 @@ export async function loadData(readJson: ReadJson | undefined, homebrew: Homebre
     spell: [],
     ...await read<{ baseitem: RawItem[]; itemMastery?: RawItemMastery[] }>("items-base.json").then((j) => ({ baseitem: j.baseitem, itemMastery: j.itemMastery ?? [] })),
     item: (await read<{ item: RawItem[] }>("items.json")).item,
+    magicvariant: await read<{ magicvariant?: RawMagicVariant[] }>("magicvariants.json").then((j) => (j?.magicvariant || []).map((v) => variantOf(v) as RawMagicVariant), () => {
+      warn("magicvariants.json: not found, so magic weapons and armor such as a +1 Longsword are missing");
+      return [];
+    }),
     // a copy of 5etools without it still imports, with no options for class features to choose from
     optionalfeature: await read<{ optionalfeature?: RawOptionalFeature[] }>("optionalfeatures.json").then((j) => j?.optionalfeature || [], () => {
       warn("optionalfeatures.json: not found, so class features have no options to choose from");
@@ -523,7 +554,7 @@ export async function loadData(readJson: ReadJson | undefined, homebrew: Homebre
       const list = hb[k];
       if (list == null) continue;
       if (!Array.isArray(list)) { warn(`${file}: "${k}" is not a list, left out`); continue; }
-      const good = (list as unknown[]).filter((x) => isEntry(k, x));
+      const good = (k === "magicvariant" ? list.map(variantOf) : list as unknown[]).filter((x) => isEntry(k, x));
       if (good.length < list.length) warn(`${file}: ${list.length - good.length} ${k} without a name or source, left out`);
       for (const x of good) origin.set(x as RawBase, file);
       (raw[k] as unknown[]).push(...good);
@@ -918,9 +949,13 @@ export async function buildCompendium(o: BuildOptions): Promise<Compendium> {
   const items: ItemData[] = [];
   const pushItem = (it: RawItem, magic: boolean) => {
     if (!allowed("items", it)) return;
+    items.push(itemOf(it, magic));
+    made.add(it);
+  };
+  const itemOf = (it: RawItem, magic: boolean): ItemData => {
     const type = (it.type || "").split("|")[0];
     const armorType = ARMOR[type] || null;
-    items.push({
+    return {
       id: idOf(it.name, it.source), name: nameOf(it), source: it.source, link: null,
       kind: armorType ? "armor" : it.weapon || it.weaponCategory || ["M", "R"].includes(type) ? "weapon" : "gear",
       armorType, ac: it.ac ?? null, strength: it.strength ? +it.strength : null, stealth: !!it.stealth,
@@ -932,8 +967,7 @@ export async function buildCompendium(o: BuildOptions): Promise<Compendium> {
       bonusAc: it.bonusAc ? parseInt(it.bonusAc) : 0, bonusWeapon: it.bonusWeapon ? parseInt(it.bonusWeapon) : 0,
       baseItem: it.baseItem ? it.baseItem.split("|")[0] : null,
       ...only2024 && it.mastery?.length ? { mastery: it.mastery.map(refName).filter(Boolean) } : {},
-    });
-    made.add(it);
+    };
   };
   raw.baseitem.forEach((i) => guard("items", i, () => pushItem(i, false)));
   raw.item.forEach((i) => guard("items", i, () => pushItem(i, true)));
@@ -952,11 +986,36 @@ export async function buildCompendium(o: BuildOptions): Promise<Compendium> {
     if (it.weight == null) it.weight = base.weight;
   }
 
+  // magic variants: "+1 Weapon" with each base item it fits, e.g. "+1 Longsword". Not in the SRD data, which is
+  // bundled with the plugin: they would add a good deal to its size
+  const itemIds = new Set(items.map((i) => i.id));
+  const variantItems = new Map<RawBase, string[]>();
+  if (!o.srdOnly) for (const v of raw.magicvariant) guard("items", v, () => {
+    const own = v.inherits;
+    if (!own || !allowed("items", v)) return;
+    const names: string[] = [];
+    for (const b of raw.baseitem) {
+      if (!made.has(b) || !fitsVariant(b, v)) continue;
+      const { namePrefix = "", nameSuffix = "", nameRemove = "", weightMult = 1, ...changes } = own;
+      const name = `${namePrefix}${b.name.replace(nameRemove, "")}${nameSuffix}`;
+      const id = idOf(name, v.source);
+      if (itemIds.has(id)) continue;
+      const it = itemOf({ ...b, ...changes, name, source: v.source, weight: b.weight == null ? undefined : b.weight * weightMult }, true);
+      // the price is the base item's; one with a type of its own (barding) is no longer that weapon or armor
+      items.push({ ...it, value: null, baseItem: own.type ? null : b.name, variant: v.name });
+      itemIds.add(id);
+      names.push(name);
+    }
+    if (!names.length) { leftOut.set(v, "no base item it is for"); return; }
+    variantItems.set(v, names);
+    made.add(v);
+  });
+
   // what became of each homebrew entry; unnamed subraces are part of their race, not entries of their own
   if (o.brewEntry) {
     const lists: [EntryKind, RawBase[]][] = [
       ["race", raw.race], ["subrace", raw.subrace.filter((s) => s.name)], ["class", raw.class], ["subclass", raw.subclass],
-      ["background", raw.background], ["feat", raw.feat], ["spell", raw.spell], ["item", [...raw.baseitem, ...raw.item]],
+      ["background", raw.background], ["feat", raw.feat], ["spell", raw.spell], ["item", [...raw.baseitem, ...raw.item, ...raw.magicvariant]],
     ];
     // a subrace or subclass not even looked at: its race or class was left out, or is not loaded
     const unreached: Partial<Record<EntryKind, string>> = { subrace: "its race is not imported", subclass: "its class is not imported" };
@@ -964,9 +1023,10 @@ export async function buildCompendium(o: BuildOptions): Promise<Compendium> {
       const file = origin.get(e);
       if (!file) continue;
       const parent = kind === "subrace" ? (e as RawSubrace).raceName : kind === "subclass" ? (e as RawSubclass).className : null;
-      o.brewEntry({
-        file, kind, source: e.source,
-        name: parent ? (kind === "subrace" ? `${parent} (${e.name})` : `${e.name} (${parent})`) : e.name,
+      const name = parent ? (kind === "subrace" ? `${parent} (${e.name})` : `${e.name} (${parent})`) : e.name;
+      // a magic variant is the items made from it
+      for (const n of variantItems.get(e) ?? [name]) o.brewEntry({
+        file, kind, source: e.source, name: n,
         reason: made.has(e) ? null : leftOut.get(e) ?? (only2014 && is2024(e) ? REASON_2024 : unreached[kind]) ?? "left out",
       });
     }

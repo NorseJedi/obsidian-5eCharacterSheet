@@ -8,6 +8,7 @@ What each version of 5e Character Sheet brings. The release of each version on G
 - **Experience points** in the header, next to the alignment.
 - **Divine Order and Primal Order.** The feature has a menu for its options. *Protector* and *Warden* add their weapon and armor proficiencies; *Thaumaturge* and *Magician* add a cantrip and the Wisdom bonus to Arcana and to Religion or Nature.
 - **Blessed Strikes and Elemental Fury** show their options too. Their extra damage is not added to attacks.
+- **Magic weapons and armor made from a base item,** such as a *+1 Longsword*, *Flame Tongue Rapier* or *Mithral Plate Armor*, can be added from the compendium after an import. They count in attacks and armor class, and link to their part of the note of the *+1 Weapon*, *Flame Tongue* and so on. The SRD data included with the plugin doesn't have them.
 
 ### Fixes
 - **Class resources with long names** no longer overlap; the name wraps inside its box.
@@ -16,7 +17,7 @@ What each version of 5e Character Sheet brings. The release of each version on G
 - **Items the import left out:** weapons whose mastery has a note (*Psychic Blade*), and copies of another item with a field removed. Such a copy no longer asks for attunement when that is what it removes.
 
 ### After updating
-- **If you import the 2024 rules,** press **Import now** in the plugin settings to bring in these options. The SRD data included with the plugin has them already.
+- **If you import your data,** press **Import now** in the plugin settings to bring in the magic weapons and armor and, for the 2024 rules, the options above. The SRD data included with the plugin has the options already.
 
 ## 1.5.0
 
