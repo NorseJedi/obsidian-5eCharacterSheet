@@ -160,7 +160,7 @@ export class CharacterSheet extends MarkdownRenderChild {
       spellcasting(this, root, d);
     }
     inventory(this, root, d);
-    proficiencies(this, root);
+    proficiencies(this, root, d);
     personality(this, root);
     biography(this, root);
   }

@@ -5,15 +5,15 @@ import { title } from "../../text";
 import { bulletList, richText } from "../richtext";
 import type { CharacterSheet } from "../sheet";
 
-export function proficiencies(sheet: CharacterSheet, root: HTMLElement) {
+export function proficiencies(sheet: CharacterSheet, root: HTMLElement, d: E.Derived) {
   const s = sheet.v, r = sheet.r;
   sheet.section(root, "profs", "Proficiencies & Languages", (el) => {
     const first = s.classes[0] ? r.cls(s.classes[0].id) : null;
     const multi = s.classes.slice(1).map((e) => r.cls(e.id)).filter(Boolean) as E.ClassData[];
     const race = r.race(s), sub = r.subrace(s), bg = r.background(s);
     const auto = {
-      armor: [...(first?.armor || []), ...multi.flatMap((c) => c.multiclass?.armor || []), ...(race?.armor.fixed || [])],
-      weapons: [...(first?.weapons || []), ...multi.flatMap((c) => c.multiclass?.weapons || []), ...(race?.weapons.fixed || [])],
+      armor: [...(first?.armor || []), ...multi.flatMap((c) => c.multiclass?.armor || []), ...(race?.armor.fixed || []), ...d.options.armor],
+      weapons: [...(first?.weapons || []), ...multi.flatMap((c) => c.multiclass?.weapons || []), ...(race?.weapons.fixed || []), ...d.options.weapons],
       tools: [...(first?.tools || []), ...(race?.tools.fixed || []), ...(bg?.tools.fixed || [])],
       languages: [...(race?.languages || []), ...(sub?.languages || []), ...(bg?.languages || [])],
     };

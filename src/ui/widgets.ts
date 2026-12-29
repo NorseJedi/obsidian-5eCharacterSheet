@@ -139,6 +139,13 @@ export function textInput(parent: HTMLElement, value: string, onChange: (v: stri
   el.addEventListener("change", () => onChange(el.value));
   return el;
 }
+/** A whole number of 0 or more, typed in (for numbers too large for a stepper). */
+export function numberInput(parent: HTMLElement, value: number, onChange: (v: number) => void, cls = "") {
+  const whole = (v: unknown) => Math.max(0, Math.round(Number(v)) || 0);
+  const el = parent.createEl("input", { type: "number", value: String(whole(value)), cls, attr: { min: "0", step: "1" } });
+  el.addEventListener("change", () => { const n = whole(el.value); el.value = String(n); onChange(n); });
+  return el;
+}
 export function checkbox(parent: HTMLElement, checked: boolean, onChange: (v: boolean) => void, title = "") {
   const el = parent.createEl("input", { type: "checkbox", cls: "dnd-check" });
   el.checked = !!checked;

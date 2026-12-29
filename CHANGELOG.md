@@ -2,6 +2,21 @@
 
 What each version of 5e Character Sheet brings. The release of each version on GitHub uses its section as its notes.
 
+## Unreleased
+
+### New
+- **Experience points** in the header, next to the alignment.
+- **Divine Order and Primal Order.** The feature has a menu for its options. *Protector* and *Warden* add their weapon and armor proficiencies; *Thaumaturge* and *Magician* add a cantrip and the Wisdom bonus to Arcana and to Religion or Nature.
+- **Blessed Strikes and Elemental Fury** show their options too. Their extra damage is not added to attacks.
+
+### Fixes
+- **Links in tables work,** such as the spells in a cleric's *Domain Spells* feature.
+- **Links to skills, conditions, senses and actions** also work when the compendium has its `rules` folder inside `compendium`.
+- **Items the import left out:** weapons whose mastery has a note (*Psychic Blade*), and copies of another item with a field removed. Such a copy no longer asks for attunement when that is what it removes.
+
+### After updating
+- **If you import the 2024 rules,** press **Import now** in the plugin settings to bring in these options. The SRD data included with the plugin has them already.
+
 ## 1.5.0
 
 ### New

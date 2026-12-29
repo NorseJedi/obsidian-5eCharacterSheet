@@ -21,7 +21,8 @@ export function skills(sheet: CharacterSheet, root: HTMLElement, d: E.Derived) {
       sheet.rollable(row, fmtMod(bonus), d20(bonus), title(k), "dnd-skill-bonus");
       sheet.link(row, title(k), sheet.ctx.linker.rule("skills", title(k)), "dnd-skill-name");
       row.createSpan({ cls: "dnd-skill-abil", text: a.toUpperCase() });
-      if (auto[k]) row.createSpan({ cls: "dnd-skill-src", text: auto[k].join(", ") });
+      const sources = [...auto[k] ?? [], ...E.optionSkillBonuses(d.options, k, d.scores).map((x) => `${x.from} ${fmtMod(x.bonus)}`)];
+      if (sources.length) row.createSpan({ cls: "dnd-skill-src", text: sources.join(", ") });
     }
     button(el, "Reset to automatic", () => sheet.change((x) => { x.skills = {}; }), "dnd-small");
     // skill choices from class / race

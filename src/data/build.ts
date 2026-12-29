@@ -73,10 +73,15 @@ export const SOURCES_2024 = new Set(["XPHB", "XDMG", "XMM", "XScreen"]);
  *   6 = the spells feats grant
  */
 export const IMPORT_VERSION = 6;
-/** The same, for data of the 2024 rules: its changes don't ask for a new import of 2014 data. */
-export const IMPORT_VERSION_2024 = 1;
+/**
+ * The same, for data of the 2024 rules: its changes don't ask for a new import of 2014 data.
+ *   2 = the options of class features that are class features themselves (Divine Order)
+ */
+export const IMPORT_VERSION_2024 = 2;
 /** What an import with this importer brings to data imported before it (shown when it is out of date). */
 export const IMPORT_CHANGES = "adds the options of class features to choose from on the sheet, such as Fighting Styles, Eldritch Invocations, Metamagic and maneuvers, and the spells feats grant";
+export const IMPORT_CHANGES_2024 = "adds the options of Divine Order, Primal Order, Blessed Strikes and Elemental Fury to choose from on the sheet";
+export const importChanges = (ruleset: string) => (ruleset === "5e-2024" ? IMPORT_CHANGES_2024 : IMPORT_CHANGES);
 /** Imported data made by an older importer (data from before the stamp counts as version 1). */
 export const importOutdated = (meta: { importVersion?: number; ruleset?: string } | undefined) => (meta?.importVersion ?? 1) < (meta?.ruleset === "5e-2024" ? IMPORT_VERSION_2024 : IMPORT_VERSION);
 /** Name given to a race's unnamed 5etools subrace (the race without a variant). */
@@ -298,6 +303,8 @@ function replaceText(v: unknown, re: RegExp, by: string): unknown {
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "type" ? x : replaceText(x, re, by)]));
   return v;
 }
+/** the name in a reference: "Vex|XPHB", or { uid: "Vex|XPHB", note } */
+const refName = (ref: string | { uid?: string }) => (typeof ref === "string" ? ref : ref.uid || "").split("|")[0];
 /** one array _mod; unknown modes leave the array as it is */
 function modArray(arr: unknown[], m: Exclude<RawMod, string>): unknown[] {
   const items = asList(m.items);
@@ -322,7 +329,7 @@ function modArray(arr: unknown[], m: Exclude<RawMod, string>): unknown[] {
     default: return arr;
   }
 }
-/** Apply a copy's _mod, the modes the importer understands: array edits and text replacement. */
+/** Apply a copy's _mod, the modes the importer understands: array edits, text replacement and "remove" (the field goes). */
 function applyMods(x: Record<string, unknown>, mods: Record<string, RawMod | RawMod[]>) {
   for (const [prop, list] of Object.entries(mods)) for (const m0 of asList(list) as RawMod[]) {
     const m = typeof m0 === "string" ? { mode: m0 } : m0;
@@ -331,7 +338,8 @@ function applyMods(x: Record<string, unknown>, mods: Record<string, RawMod | Raw
       let re: RegExp;
       try { re = new RegExp(m.replace, [...new Set(`g${m.flags || ""}`)].join("")); } catch { continue; }
       for (const p of prop === "*" ? ["entries", "entriesHigherLevel"] : [prop]) if (x[p] != null) x[p] = replaceText(x[p], re, m.with ?? "");
-    } else if (prop !== "*") x[prop] = modArray(asList(x[prop]), m);
+    } else if (m.mode === "remove") delete x[prop];
+    else if (prop !== "*") x[prop] = modArray(asList(x[prop]), m);
   }
 }
 /**
@@ -658,13 +666,18 @@ export async function buildCompendium(o: BuildOptions): Promise<Compendium> {
   // features by name|class|level|source, and subclass features by name|class|subclass|level|source
   const classFeatures = indexBy(raw.classFeature, (x) => [x.name, x.className, x.level, x.source].join("|"));
   const subclassFeatures = indexBy(raw.subclassFeature, (x) => [x.name, x.className, x.subclassShortName, x.level, x.source].join("|"));
+  /** a class feature by its reference: "name|class|classSource|level|source" */
+  const classFeatureOf = (ref: string) => {
+    const [name, cls, clsSrc, lvl, src] = ref.split("|");
+    return classFeatures.get([name, cls, +lvl, src || clsSrc || "PHB"].join("|"));
+  };
   // the 5etools entries of each converted feature, for the choices in them
   const rawOf = new Map<Feature, RawEntry[] | undefined>();
   /**
    * The choices of a class or subclass (`cls`: the class's name), each with the feature it is shown in:
    * one whose options are of its types (one with a count first), else the one named like it. Then the
    * options with a count in a feature no choice is shown in, as a choice of their own (Totem Spirit's
-   * animals, Hunter's Prey…).
+   * animals, Hunter's Prey, Divine Order…).
    */
   const placeChoices = (list: FeatureChoice[], feats: Feature[], cls: string): FeatureChoice[] => {
     const blocks = new Map(feats.map((f) => [f, optionBlocks(rawOf.get(f))]));
@@ -689,6 +702,11 @@ export async function buildCompendium(o: BuildOptions): Promise<Compendium> {
             const x = subclassFeatures.get([name, cls, scShort, +lvl, src || scSrc || clsSrc || "PHB"].join("|"));
             return x ? [{ id: idOf(x.name, x.source), name: x.name, source: x.source, text: renderEntries(x.entries), link: null }] : [];
           }
+          // the options of a 2024 class feature are class features themselves (Divine Order's Protector and Thaumaturge)
+          if (e.type === "refClassFeature" && e.classFeature) {
+            const x = classFeatureOf(e.classFeature);
+            return x && (!o.srdOnly || srdFlag(x)) ? [{ id: idOf(x.name, x.source), name: x.name, source: x.source, text: renderEntries(x.entries), link: null }] : [];
+          }
           const x = e.type === "refOptionalfeature" ? optByKey.get(optRefKey(e.optionalfeature)) : undefined;
           return x ? [{ id: x.id, name: x.name, source: x.source, text: x.text, link: null }] : [];
         });
@@ -708,7 +726,7 @@ export async function buildCompendium(o: BuildOptions): Promise<Compendium> {
   const masteryChoice = (c: RawClass): FeatureChoice[] => {
     if (!c.itemMasteriesProgression) return [];
     const options = raw.baseitem.filter((w) => w.mastery?.length && !filteredBy("items", w, w.name, false)).map((w): ChoiceOption => {
-      const mastery = (w.mastery ?? [])[0].split("|")[0];
+      const mastery = refName((w.mastery ?? [])[0]);
       return { id: idOf(w.name, w.source), name: `${nameOf(w)} (${mastery})`, source: w.source, text: renderEntries(masteryRule.get(lc(mastery))?.entries), link: null };
     }).sort((a, b) => a.name.localeCompare(b.name));
     return options.length ? [{ name: "Weapon Mastery", feature: null, counts: choiceCounts(c.itemMasteriesProgression), options }] : [];
@@ -723,8 +741,8 @@ export async function buildCompendium(o: BuildOptions): Promise<Compendium> {
     const feat = (ref: RawClassFeatureRef): Feature | null => {
       const s = typeof ref === "string" ? ref : ref?.classFeature;
       if (typeof s !== "string") return null;
-      const [name, cls, clsSrc, lvl, src] = s.split("|");
-      const f = classFeatures.get([name, cls, +lvl, src || clsSrc || "PHB"].join("|"));
+      const [name, , , lvl] = s.split("|");
+      const f = classFeatureOf(s);
       if (!f || !featOk(f)) return null;
       const out: Feature = { name, level: +lvl, source: f.source, text: renderEntries(f.entries), optional: !!f.isClassFeatureVariant, subclassFeature: typeof ref === "object" && !!ref.gainSubclassFeature, link: null };
       rawOf.set(out, f.entries);
@@ -908,12 +926,12 @@ export async function buildCompendium(o: BuildOptions): Promise<Compendium> {
       armorType, ac: it.ac ?? null, strength: it.strength ? +it.strength : null, stealth: !!it.stealth,
       weaponCategory: it.weaponCategory || null, ranged: type === "R",
       dmg1: it.dmg1 || null, dmg2: it.dmg2 || null, dmgType: (it.dmgType && DMG[it.dmgType]) || null,
-      properties: (it.property || []).map((p) => PROP[(typeof p === "string" ? p : p.uid || "").split("|")[0]] || "").filter(Boolean),
+      properties: (it.property || []).map((p) => PROP[refName(p)] || "").filter(Boolean),
       range: it.range || null, weight: it.weight ?? null, value: it.value ?? null,
       magic, rarity: it.rarity && it.rarity !== "none" ? it.rarity : null, attunement: !!it.reqAttune,
       bonusAc: it.bonusAc ? parseInt(it.bonusAc) : 0, bonusWeapon: it.bonusWeapon ? parseInt(it.bonusWeapon) : 0,
       baseItem: it.baseItem ? it.baseItem.split("|")[0] : null,
-      ...only2024 && it.mastery?.length ? { mastery: it.mastery.map((m) => m.split("|")[0]) } : {},
+      ...only2024 && it.mastery?.length ? { mastery: it.mastery.map(refName).filter(Boolean) } : {},
     });
     made.add(it);
   };

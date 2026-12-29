@@ -37,6 +37,8 @@ export class Linker {
   private exact = new Map<string, string>();
   /** the notes of each name, by "kind|name" */
   private byName = new Map<string, { path: string; source: string }[]>();
+  /** the rules notes kept in "<root>/compendium/rules/" (ttrpg-convert-cli can be set to write them there), by file name */
+  private innerRules = new Set<string>();
   root: string | null;
   /**
    * `chosen`: notes the user picked for some entries, by "kind|name|source" (as noteKey in
@@ -50,6 +52,7 @@ export class Linker {
       // kind = folder right under "<root>/compendium/", e.g. spells, races, classes
       const m = n.path.match(/\/compendium\/([^/]+)\//);
       if (!m) continue;
+      if (n.path.startsWith(`${root}/compendium/rules/`)) this.innerRules.add(n.path.slice(`${root}/compendium/rules/`.length));
       for (const name of namesOf(m[1], n.alias)) {
         this.exact.set(`${m[1]}|${lc(name)}|${sourceTag(n.source)}`, n.path);
         const key = `${m[1]}|${lc(name)}`;
@@ -71,9 +74,9 @@ export class Linker {
     if (this.sameSourceOnly) return null;
     return this.byName.get(`${kind}|${lc(name)}`)?.find((n) => !this.notFrom.has(n.source))?.path ?? null;
   }
-  /** heading inside a rules note, e.g. rule("conditions", "Blinded") */
+  /** heading inside a rules note, e.g. rule("conditions", "Blinded"): in "<root>/rules/", or "<root>/compendium/rules/" when it is there */
   rule(file: string, heading: string): string | null {
-    return this.enabled ? `${this.root}/rules/${file}#${heading}` : null;
+    return this.enabled ? `${this.root}/${this.innerRules.has(file) ? "compendium/" : ""}rules/${file}#${heading}` : null;
   }
   has(kind: string, name: string, source: string) {
     const key = `${kind}|${lc(name)}|${sourceTag(source)}`;
@@ -83,10 +86,12 @@ export class Linker {
 
   /** replace ⟦kind|name|source|display⟧ tokens with wikilinks, or plain text when there is no note */
   text(s: string): string {
-    return s.replace(TOKEN, (_m, kind: string, name: string, source: string, display: string) => {
+    const links = (line: string, bar: string) => line.replace(TOKEN, (_m, kind: string, name: string, source: string, display: string) => {
       const target = kind.startsWith("rule:") ? (this.enabled ? this.rule(kind.slice(5), name) : null) : this.note(kind, name, source);
-      return target ? `[[${target}|${display}]]` : display;
+      return target ? `[[${target}${bar}${display}]]` : display;
     });
+    // in a table row, also one in a quote, a bare | would end the cell in the middle of the link
+    return s.split("\n").map((line) => links(line, /^[\s>]*\|/.test(line) ? "\\|" : "|")).join("\n");
   }
 
   /** fill in the `link` of every entity (and of class/subclass features) */

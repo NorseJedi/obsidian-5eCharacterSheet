@@ -1,7 +1,7 @@
 // Imports per edition: 2014 data is what it was, 2024 data holds the 2024 rules, and they never mix.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildCompendium, importOptions, importOutdated, IMPORT_VERSION, type BrewEntry } from "../src/data/build.ts";
+import { buildCompendium, importOptions, importOutdated, IMPORT_VERSION, IMPORT_VERSION_2024, type BrewEntry } from "../src/data/build.ts";
 import { removedFrom } from "../src/data/entries.ts";
 import { mergedEntries } from "../src/data/report.ts";
 import { read } from "./fixtures/fivetools.ts";
@@ -83,8 +83,8 @@ test("homebrew goes to the rules it says, and with nothing said to 2014", async 
 test("each edition has its own import version", () => {
   assert.equal(importOutdated({ importVersion: IMPORT_VERSION }), false);
   assert.equal(importOutdated({ importVersion: IMPORT_VERSION - 1 }), true);
-  assert.equal(importOutdated({ importVersion: 1, ruleset: "5e-2024" }), false);
-  assert.equal(importOutdated({ importVersion: 0, ruleset: "5e-2024" }), true);
+  assert.equal(importOutdated({ importVersion: IMPORT_VERSION_2024, ruleset: "5e-2024" }), false);
+  assert.equal(importOutdated({ importVersion: IMPORT_VERSION_2024 - 1, ruleset: "5e-2024" }), true);
 });
 
 test("removed entries are of the data they were removed from; older ones of the 2014 data", () => {

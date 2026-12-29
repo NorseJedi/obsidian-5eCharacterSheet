@@ -3,7 +3,7 @@ import { App, PluginSettingTab, Setting, SettingDefinitionItem } from "obsidian"
 import type CharacterSheetPlugin from "./main";
 import { SRD_521_ATTRIBUTION, SRD_ATTRIBUTION } from "./data/attribution";
 import { SECTIONS } from "./sections";
-import { IMPORT_CHANGES } from "./data/build";
+import { importChanges } from "./data/build";
 import { RULESET_2024_ID, importedRulesets } from "./data/editions";
 import { RULESETS } from "./rules/rulesets";
 import { ConfirmModal } from "./ui/widgets";
@@ -171,10 +171,10 @@ export class SheetSettingTab extends PluginSettingTab {
 
   private importStatus() {
     const st = this.plugin.settings;
-    const one = (label: string, last: string, outdated: boolean) => (last ? `${label}: ${last}` : `${label}: not imported yet`) + (outdated ? ` — out of date: press "Import now" to update it (${IMPORT_CHANGES}).` : "");
+    const one = (label: string, last: string, outdated: boolean, ruleset: string) => (last ? `${label}: ${last}` : `${label}: not imported yet`) + (outdated ? ` — out of date: press "Import now" to update it (${importChanges(ruleset)}).` : "");
     const lines = [];
-    if (st.dataSource === "imported") lines.push(one("2014 rules", st.lastImport, this.plugin.context.importIsOutdated));
-    if (st.dataSource2024 === "imported") lines.push(one("2024 rules", st.lastImport2024, this.plugin.contextById(RULESET_2024_ID).importIsOutdated));
+    if (st.dataSource === "imported") lines.push(one("2014 rules", st.lastImport, this.plugin.context.importIsOutdated, "5e-2014"));
+    if (st.dataSource2024 === "imported") lines.push(one("2024 rules", st.lastImport2024, this.plugin.contextById(RULESET_2024_ID).importIsOutdated, RULESET_2024_ID));
     return lines.join(" · ");
   }
 

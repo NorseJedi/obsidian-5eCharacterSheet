@@ -4,7 +4,7 @@ import { CharState, Compendium, Rules, SheetView, newCharacter } from "./rules/e
 import { EMPTY_DATA, RulesContext, emptyContext } from "./rules/context";
 import { CharacterSheet } from "./ui/sheet";
 import { Linker, NoteInfo, sourceOfTag, sourceTag } from "./data/links";
-import { BrewEntry, HomebrewFile, IMPORT_CHANGES, SOURCES_2024, buildCompendium, importOptions, importOutdated, summarize } from "./data/build";
+import { BrewEntry, HomebrewFile, SOURCES_2024, buildCompendium, importChanges, importOptions, importOutdated, summarize } from "./data/build";
 import { SKIP_FOLDERS, detect } from "./data/detect";
 import { ReportFile, forOtherRules, importReport, type ImportReport } from "./data/report";
 import { RemovedEntry, entryKey, removedFrom, removedKeys, withoutEntries } from "./data/entries";
@@ -130,7 +130,7 @@ export default class CharacterSheetPlugin extends Plugin {
     const importIsOutdated = source === "imported" && data !== EMPTY_DATA && importOutdated(data.meta);
     if (importIsOutdated && !this.importNoticeShown) {
       this.importNoticeShown = true;
-      new Notice(`5e Character Sheet: your imported 5etools data is from an older version of the plugin. Press "Import now" in the plugin settings to update it (${IMPORT_CHANGES}).`, 15000);
+      new Notice(`5e Character Sheet: your imported 5etools data is from an older version of the plugin. Press "Import now" in the plugin settings to update it (${importChanges(id)}).`, 15000);
     }
     // custom entries: added to the data, or on their own for manual mode to fill its fields from
     const ruleset = rulesetById(id);

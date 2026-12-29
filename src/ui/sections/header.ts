@@ -2,7 +2,7 @@
 import { TFile } from "obsidian";
 import * as E from "../../rules/engine";
 import { fmtMod } from "../../rules/engine";
-import { button, iconButton, imageFiles, labeled, Picker, select, stepper, textInput } from "../widgets";
+import { button, iconButton, imageFiles, labeled, numberInput, Picker, select, stepper, textInput } from "../widgets";
 import { richText } from "../richtext";
 import { rulesLabel } from "./rules-warnings";
 import type { CharacterSheet } from "../sheet";
@@ -31,6 +31,7 @@ export function header(sheet: CharacterSheet, root: HTMLElement, d: E.Derived) {
   const row1 = info.createDiv({ cls: "dnd-row dnd-fill" });
   textInput(labeled(row1, "Player"), s.player, (v) => sheet.change((x) => { x.player = v; }), "Player name");
   select(labeled(row1, "Alignment"), E.ALIGNMENTS.map((a) => ({ value: a, label: a })), s.alignment, (v) => sheet.change((x) => { x.alignment = v; }));
+  numberInput(labeled(row1, "Experience Points", "dnd-field-narrow"), s.xp, (v) => sheet.change((x) => { x.xp = v; }), "dnd-xp");
   const lvl = d.level;
   if (sheet.manual) { manualHeader(sheet, info, d); return; }
 

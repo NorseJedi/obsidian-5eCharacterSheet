@@ -565,13 +565,14 @@ export function skillProficiencies(r: Rules, s: CharState, auto = autoSkillSourc
   for (const k of Object.keys(SKILLS)) out[k] = s.skills[k] ?? (auto[k] ? (expertise.has(k) ? 2 : 1) : 0);
   return out;
 }
-/** `features`: the character's classFeatures(), when already known */
-export function skillBonus(r: Rules, s: CharState, skill: string, scores = abilityScores(r, s), prof = skillProficiencies(r, s), features = classFeatures(r, s)) {
+/** `features`/`options`: the character's classFeatures() and optionRules(), when already known */
+export function skillBonus(r: Rules, s: CharState, skill: string, scores = abilityScores(r, s), prof = skillProficiencies(r, s), features = classFeatures(r, s), options = optionRules(characterChoices(r, s, features))) {
   const lvl = prof[skill] || 0;
   const pb = proficiencyBonus(totalLevel(s));
   // Jack of All Trades: half proficiency to non-proficient checks
   const jack = lvl === 0 && jackOfAllTrades(features) ? Math.floor(pb / 2) : 0;
-  return mod(scores[SKILLS[skill]].total) + lvl * pb + jack;
+  const picked = optionSkillBonuses(options, skill, scores).reduce((a, x) => a + x.bonus, 0);
+  return mod(scores[SKILLS[skill]].total) + lvl * pb + jack + picked;
 }
 
 // ------------------------------------------------------------------ hit points
@@ -948,6 +949,34 @@ export function characterChoices(r: Rules, s: CharState, groups = classFeatures(
 }
 /** The skills picked for Expertise (lowercase names, as SKILLS has them). */
 export const expertiseSkills = (choices: CharChoice[]) => new Set(choices.filter((c) => c.skills).flatMap((c) => c.picked));
+/** What picked options give that the sheet works out (see optionRules). `cantrips`: extra ones, by class id. */
+export interface OptionRules { armor: string[]; weapons: string[]; cantrips: Record<string, number>; checks: { skill: string; ability: Ability; min: number; from: string }[] }
+// Protector and Warden: "you gain proficiency with Martial weapons and training with Heavy armor"
+const OPTION_TRAINING = /you gain proficiency with (\w+) weapons and training with (\w+) armor/i;
+// Thaumaturge and Magician: "You know one extra cantrip from the Cleric spell list"
+const OPTION_CANTRIP = /you know one extra cantrip from/i;
+// and "a bonus to your Intelligence (Arcana or Religion) checks. The bonus equals your Wisdom modifier (minimum of +1)"
+const OPTION_CHECKS = /bonus to your \w+ \(([^)]+)\) checks\. The bonus equals your (\w+) modifier(?: \(minimum[^)]*\+(\d+)\))?/i;
+/** The rules in the texts of the options picked in feature choices, such as Divine Order's (`choices`: characterChoices()). */
+export function optionRules(choices: CharChoice[]): OptionRules {
+  const out: OptionRules = { armor: [], weapons: [], cantrips: {}, checks: [] };
+  for (const c of choices) for (const id of c.picked) {
+    const o = c.options.find((x) => x.id === id), text = untoken(o?.text ?? "");
+    if (!o) continue;
+    const training = OPTION_TRAINING.exec(text);
+    if (training) { out.weapons.push(training[1].toLowerCase()); out.armor.push(training[2].toLowerCase()); }
+    if (OPTION_CANTRIP.test(text)) out.cantrips[c.group] = (out.cantrips[c.group] ?? 0) + 1;
+    const checks = OPTION_CHECKS.exec(text), ability = checks && ABILITY_BY_NAME[checks[2].toLowerCase()];
+    if (checks && ability) for (const name of checks[1].split(/,\s*(?:or\s+)?|\s+or\s+/)) {
+      const skill = name.trim().toLowerCase();
+      if (SKILLS[skill]) out.checks.push({ skill, ability, min: checks[3] ? parseInt(checks[3]) : -Infinity, from: o.name });
+    }
+  }
+  return out;
+}
+/** What picked options add to a skill's checks, and which option each bonus is from. */
+export const optionSkillBonuses = (rules: OptionRules, skill: string, scores: Record<Ability, AbilityBreakdown>) =>
+  rules.checks.filter((c) => c.skill === skill).map((c) => ({ from: c.from, bonus: Math.max(c.min, mod(scores[c.ability].total)) }));
 /** "Choose a Fighting Style for Fighter", "Choose 1 more Metamagic for Sorcerer"…, for each choice with picks missing or too many. */
 export function choicesPending(choices: CharChoice[]): string[] {
   const out: string[] = [];
@@ -1017,7 +1046,8 @@ export function evalFormula(expr: string): number | null {
 export interface CasterInfo { key: string; name: string; ability: Ability; dc: number; attack: number; prepared: number | null; cantrips: number | null; known: number | null; list: string | null; classId: string;
   /** ids of spells on this caster's list besides the `list` class's own: its subclass's extra spells */
   spells: string[] }
-export function casters(r: Rules, s: CharState, scores = abilityScores(r, s)): CasterInfo[] {
+/** `options`: optionRules(), when already known */
+export function casters(r: Rules, s: CharState, scores = abilityScores(r, s), options = optionRules(characterChoices(r, s))): CasterInfo[] {
   const pb = proficiencyBonus(totalLevel(s));
   const out: CasterInfo[] = [];
   for (const e of s.classes) {
@@ -1034,7 +1064,8 @@ export function casters(r: Rules, s: CharState, scores = abilityScores(r, s)): C
       const v = evalFormula(expr);
       prepared = v == null ? null : Math.max(1, v);
     }
-    const cantrips = sc.cantrips?.[e.level - 1] ?? null;
+    const extra = options.cantrips[e.id] ?? 0, table = sc.cantrips?.[e.level - 1] ?? null;
+    const cantrips = extra ? (table ?? 0) + extra : table;
     const known = sc.known?.[e.level - 1] ?? sc.knownFixed?.slice(0, e.level).reduce((a, b) => a + b, 0) ?? null;
     out.push({ key: e.id, name: sub?.spellcasting ? `${c.name} (${sub.shortName})` : c.name, ability: sc.ability, dc: 8 + pb + m, attack: pb + m, prepared, cantrips, known: (sc.prepared || sc.preparedTable) && sc.knownFixed ? known : (sc.prepared || sc.preparedTable ? null : known), list: sc.list, classId: e.id, spells: sub?.spells || [] });
   }
@@ -1322,12 +1353,12 @@ export function grantResources(s: CharState, grants: Grant[]): Resource[] {
 // ------------------------------------------------------------------ attacks
 /** `toHit` null: a saving throw (`save`, "DC 13 Dex") instead of an attack roll. `grant`/`from`: added from a grant (`gone`: no longer given). */
 export interface Attack { name: string; toHit: number | null; save?: string; damage: string; notes: string; link: string | null; grant?: string; from?: string; gone?: boolean }
-/** `grants`: featureGrants(), for the attacks the player added from them */
-export function attacks(r: Rules, s: CharState, scores = abilityScores(r, s), grants: Grant[] = featureGrants(r, s, undefined, scores)) {
+/** `grants`: featureGrants(), for the attacks the player added from them; `options`: optionRules() */
+export function attacks(r: Rules, s: CharState, scores = abilityScores(r, s), grants: Grant[] = featureGrants(r, s, undefined, scores), options = optionRules(characterChoices(r, s))) {
   const pb = proficiencyBonus(totalLevel(s));
   const str = mod(scores.str.total), dex = mod(scores.dex.total);
   // "Martial weapons that have the Finesse or Light property" (2024) is about those weapons, not all martial ones
-  const weapons = s.classes.flatMap((e) => [...(r.cls(e.id)?.weapons || [])]).map(lc), limited = weapons.filter((w) => w.includes("that have"));
+  const weapons = [...s.classes.flatMap((e) => [...(r.cls(e.id)?.weapons || [])]), ...options.weapons].map(lc), limited = weapons.filter((w) => w.includes("that have"));
   const profText = weapons.filter((w) => !limited.includes(w)).join(" ") + " " + s.proficiencies.weapons.toLowerCase();
   // the weapons picked in Weapon Mastery, as their ids start: "longsword|xphb"
   const mastered = new Set(s.classes.flatMap((e) => s.choices[featureKey(e.id, "Weapon Mastery")] ?? []).map((id) => id.split("|")[0]));
@@ -1423,14 +1454,15 @@ export function derive(r: Rules, s: CharState) {
   const granted = grantedSpells(r, s);
   const choices = characterChoices(r, s, features, skillSources, granted);
   const skillProf = skillProficiencies(r, s, skillSources, expertiseSkills(choices));
-  const casterList = casters(r, s, scores);
+  const options = optionRules(choices);
+  const casterList = casters(r, s, scores, options);
   const asi = { slots: asiSlots(r, s), taken: asiTaken(s) };
   const grants = featureGrants(r, s, choices, scores);
   return {
     scores, level, pb: proficiencyBonus(level),
     saves: saveProficiencies(r, s),
-    skillSources, skillProf,
-    skills: Object.fromEntries(Object.keys(SKILLS).map((k) => [k, skillBonus(r, s, k, scores, skillProf, features)])) as Record<string, number>,
+    skillSources, skillProf, options,
+    skills: Object.fromEntries(Object.keys(SKILLS).map((k) => [k, skillBonus(r, s, k, scores, skillProf, features, options)])) as Record<string, number>,
     hp: hpBreakdown(r, s, scores, features), ac: armorClass(r, s, scores, features), initiative: initiative(r, s, scores),
     speeds: speeds(r, s, features), hitDice: hitDice(r, s), darkvision: darkvision(r, s),
     features, choices, asi, grants, suggestions: grantSuggestions(r, s, grants, granted),
@@ -1439,7 +1471,7 @@ export function derive(r: Rules, s: CharState) {
     /** casterSpellCounts() of each caster, by class id */
     spellCounts: new Map(casterList.map((c) => [c.classId, casterSpellCounts(r, s, c.classId)])),
     slots: spellSlots(r, s), granted, spells: sortedSpells(r, s, granted, new Set(grants.map((g) => g.key))),
-    attacks: attacks(r, s, scores, grants),
+    attacks: attacks(r, s, scores, grants, options),
     pending: pendingChoices(r, s, { asiSlots: asi.slots, casters: casterList, choices }),
   };
 }

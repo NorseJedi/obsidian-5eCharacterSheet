@@ -49,6 +49,7 @@
 }
 .dnd-sheet input[type="number"] { width: 3.2em; padding: 0 var(--dnd-s1); text-align: center; }
 .dnd-sheet input[type="number"]::-webkit-inner-spin-button { display: none; }
+.dnd-sheet input[type="number"].dnd-xp { width: 6em; }
 .dnd-sheet .dnd-text { width: 100%; min-width: 0; }
 .dnd-sheet .dnd-select,
 .dnd-sheet .dnd-rich-select { width: 100%; min-width: 0; max-width: none; }

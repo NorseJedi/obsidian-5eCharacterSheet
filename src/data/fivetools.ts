@@ -22,6 +22,8 @@ export interface RawEntryObject {
   optionalfeature?: string;
   /** "refSubclassFeature": "name|class|classSource|subclassShortName|subclassSource|level|source" */
   subclassFeature?: string;
+  /** "refClassFeature": "name|class|classSource|level|source" */
+  classFeature?: string;
 }
 export type RawEntry = string | RawEntryObject;
 
@@ -190,8 +192,8 @@ export type SpellSourcesFile = Record<string, Record<string, { class?: { name: s
 // ---------------------------------------------------------------- items
 export interface RawItem extends RawBase {
   type?: string;
-  /** 2024: as "name|source" */
-  mastery?: string[];
+  /** 2024: as "name|source", or with a note */
+  mastery?: (string | { uid?: string })[];
   weapon?: boolean;
   weaponCategory?: string;
   ac?: number;
