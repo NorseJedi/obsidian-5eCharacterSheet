@@ -2,6 +2,11 @@
 
 What each version of 5e Character Sheet brings. The release of each version on GitHub uses its section as its notes.
 
+## Unreleased
+
+### New
+- **Sort the inventory** with the *Sort* button: equipped items first, then the others, each as weapons, armor, magic items and the rest, by name. The *Inventory sorting* page of the settings changes the order and adds item types of your own, and the tag button of an item sets its type.
+
 ## 1.5.0
 
 ### New

@@ -8,6 +8,8 @@ import { RULESET_2024_ID, importedRulesets } from "./data/editions";
 import { RULESETS } from "./rules/rulesets";
 import { ConfirmModal } from "./ui/widgets";
 import type { RemovedEntry } from "./data/entries";
+import type { InventoryGroup } from "./rules/inventory-sort";
+import { InventoryGroupsView } from "./ui/inventory-groups";
 import { DetectModal } from "./ui/detect";
 import { ImportDataView } from "./ui/import-data";
 import { CustomDataView } from "./ui/custom-data";
@@ -50,11 +52,15 @@ export interface SheetSettings {
   hiddenSections: string[];
   /** vault path of the custom data file ("Custom data"); empty = the default, in a hidden folder */
   customDataPath: string;
+  /** the order of the inventory's Sort button, with the player's own item types (read with inventoryGroups()); empty = the built-in order */
+  inventoryGroups: InventoryGroup[];
+  /** the types chosen for items of the rules data, by item id, for the next one added */
+  itemTypes: Record<string, string>;
 }
 export const DEFAULT_SETTINGS: SheetSettings = {
   charactersFolder: "", lastFolder: "", dataSource: "none", dataSource2024: "none", defaultRuleset: "5e-2014", splitEditions: true, importClassicIn2024: true, compendiumFolder: "", compendiumFolder2024: "",
   fivetoolsPath: "", fivetoolsPath2024: "", homebrewFiles: [], importRules2014: true, importOnlyWithNotes: false, lastImport: "", lastImport2024: "", removedEntries: [], noteLinks: {},
-  theme: "plugin", customAccent: "#922610", hiddenSections: [], customDataPath: "",
+  theme: "plugin", customAccent: "#922610", hiddenSections: [], customDataPath: "", inventoryGroups: [], itemTypes: {},
 };
 const THEME_KEYS = ["theme", "customAccent"];
 const RELOAD_KEYS = ["dataSource", "dataSource2024", "defaultRuleset", "compendiumFolder", "compendiumFolder2024"];
@@ -88,6 +94,7 @@ const T = {
   general: "Where new characters are created and how the sheets look.",
   rules: "Which rules characters use, and where their races, classes, spells and items come from: typed in by you (manual mode), the SRD included with the plugin, or your own 5etools data.",
   importData: "What was imported and from where. Remove entries, and open or change their compendium notes.",
+  inventorySorting: "The order the inventory is sorted in, and your own item types.",
   customData: "Your own races, classes, subclasses, backgrounds, feats, spells, items and more, for any sheet: create, edit and remove them.",
   step1: ["Step 1: Get the data", "What you need", "The \"data\" folder of a 5etools copy: JSON files with the races, classes, spells and items of the books. Use only content you are entitled to use; the plugin downloads nothing."],
   step2: ["Step 2: Put it in your vault", "Where to put it", "Copy that folder into this vault. A hidden folder such as .5etools/data keeps its files out of your file list and search. Then press Detect, or fill in the 5etools data folders above."],
@@ -219,6 +226,7 @@ export class SheetSettingTab extends PluginSettingTab {
       { type: "page", name: "Sheet template", desc: T.template, items: [
         { type: "group", items: SECTIONS.map((sec) => ({ name: sec.label, control: { type: "toggle" as const, key: SECTION_PREFIX + sec.key } })) },
       ] },
+      drawnPage({ name: "Inventory sorting", desc: T.inventorySorting, visible: () => true, view: () => new InventoryGroupsView(this.plugin) }),
       { type: "page", name: "Rules", desc: T.rules, status: () => (this.importNeedsAttention() ? "warning" : null), items: [
         ...(conflicts.length ? [{ type: "group", heading: "Conflicts", items: conflicts }] : []) as SettingDefinitionItem[],
         { type: "group", items: [

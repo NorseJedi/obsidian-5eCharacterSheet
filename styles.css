@@ -283,13 +283,15 @@
 .dnd-table tr:last-child td { border-bottom: none; }
 
 /* inventory: fixed column widths (they add up inside the box), Item and Notes share the rest.
-   Below ~560px the table scrolls sideways instead of squeezing columns on top of each other. */
-.dnd-inv { table-layout: fixed; min-width: 560px; }
+   Below ~600px the table scrolls sideways instead of squeezing columns on top of each other. */
+.dnd-inv { table-layout: fixed; min-width: 600px; }
 .dnd-inv th:nth-child(1) { width: 32%; }
 .dnd-inv th:nth-child(2) { width: 96px; }
 .dnd-inv th:nth-child(3) { width: 64px; }
 .dnd-inv th:nth-child(4), .dnd-inv th:nth-child(5) { width: 76px; text-align: center; }
-.dnd-inv th:nth-child(7) { width: 40px; }
+.dnd-inv th:nth-child(7) { width: 68px; }
+.dnd-inv-actions { display: flex; justify-content: center; }
+.dnd-sheet .dnd-inv-actions .is-chosen { color: var(--dnd-accent); }
 .dnd-inv td { overflow: hidden; }
 .dnd-inv td:nth-child(1) { text-overflow: ellipsis; }
 .dnd-inv td:nth-child(4), .dnd-inv td:nth-child(5), .dnd-inv td:nth-child(7) { text-align: center; }

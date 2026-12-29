@@ -87,7 +87,7 @@ export interface ClassEntry { id: string; subclass: string | null; level: number
 export interface SpellEntry { id: string; prepared: boolean; source?: string; grant?: string; from?: string }
 /** An attack or resource added from a feature's grant (see featureGrants): `name` and `from` are kept for when the grant goes. */
 export interface AddedGrant { key: string; kind: "attack" | "resource"; name: string; from: string }
-export interface InventoryEntry { id: string | null; name: string; qty: number; weight: number | null; equipped: boolean; attuned: boolean; notes: string }
+export interface InventoryEntry { id: string | null; name: string; qty: number; weight: number | null; equipped: boolean; attuned: boolean; notes: string; /** the type chosen for it, a group id of the inventory sorting (none: from the rules data) */ type?: string }
 /** free: granted by race/background, not an ASI; `grant`/`from`: the grant it was added from and what gave it (see featureGrants) */
 export interface FeatEntry { id: string; picks: Ability[]; free?: boolean; grant?: string; from?: string }
 export interface CharState {

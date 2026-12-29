@@ -123,12 +123,13 @@ The character's data is saved in that note's properties. Put your own notes, hea
 
 ### Settings
 
-The settings have four pages, and a fifth with imported data (tabs in Obsidian before 1.13):
+The settings have five pages, and a sixth with imported data (tabs in Obsidian before 1.13):
 
 - **General**
   - **Characters folder**: optional. Where new characters are created. Leave it empty to use the last folder you created a character in (the vault root the first time).
   - **Theme**: the sheet's accent colour. *Original* keeps the plugin's red accent, *Obsidian theme* uses your theme's accent colour, and *Custom* lets you pick your own.
 - **Sheet template**: which sections new sheets show (all of them by default, even while empty). On a sheet, hover a section's title to hide it, and use the **Hidden sections** menu at the top to show it again.
+- **Inventory sorting**: the order of the groups the inventory's **Sort** button uses, which of them it uses, and item types of your own (such as *Potions*). Equipped items follow the order of the other groups among themselves. An item's type comes from the rules data. The tag button in its row changes it, and the choice is kept for the next time you add that item to a sheet.
 - **Rules**: the rules of new characters, and for each edition its data (none, the SRD or imported data, see below), its 5etools folder and its compendium. For imported data it walks you through the three steps of the import. A warning on the page means the import is still to do or out of date, or that a conflict is listed at its top.
 - **Import data** (with imported data): what was imported for each edition and from where; remove entries and change their compendium notes (see [Import data](#import-data)).
 - **Custom data**: your own races, subraces, classes, subclasses, backgrounds, feats, spells and items, and traits and features for the races and classes of your rules data, each for the rules you choose (see [Custom data](#custom-data)).
