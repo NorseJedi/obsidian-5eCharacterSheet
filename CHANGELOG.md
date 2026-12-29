@@ -10,6 +10,7 @@ What each version of 5e Character Sheet brings. The release of each version on G
 - **Blessed Strikes and Elemental Fury** show their options too. Their extra damage is not added to attacks.
 
 ### Fixes
+- **Class resources with long names** no longer overlap; the name wraps inside its box.
 - **Links in tables work,** such as the spells in a cleric's *Domain Spells* feature.
 - **Links to skills, conditions, senses and actions** also work when the compendium has its `rules` folder inside `compendium`.
 - **Items the import left out:** weapons whose mastery has a note (*Psychic Blade*), and copies of another item with a field removed. Such a copy no longer asks for attunement when that is what it removes.

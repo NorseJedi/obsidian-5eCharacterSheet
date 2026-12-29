@@ -334,11 +334,20 @@
 .dnd-hidden-features .dnd-chip { color: var(--text-muted); text-decoration: line-through; }
 .dnd-hidden-features .dnd-chip:hover { color: var(--text-normal); text-decoration: none; }
 
-.dnd-resources { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--dnd-s2); }
+.dnd-resources { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--dnd-s2); }
 .dnd-resource {
-  display: flex; flex-direction: column; align-items: center; gap: var(--dnd-s1);
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--dnd-s1);
   padding: var(--dnd-s2); border: 1px solid var(--dnd-rule); border-radius: var(--dnd-radius); text-align: center;
 }
+/* a long name wraps in its box, with what granted it under it; it takes the spare height, so the counts of a row line up */
+.dnd-resource > .dnd-label {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--dnd-s1);
+  max-width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.3;
+}
+.dnd-resource > .dnd-label .dnd-tag { margin-left: 0; border-radius: var(--dnd-s3); line-height: 1.4; text-transform: none; letter-spacing: normal; }
+/* the remove button of a granted one is in the corner, with room for it beside the name */
+.dnd-resource > .dnd-label:has(.dnd-icon-btn) { padding: 0 var(--dnd-s3); }
+.dnd-sheet .dnd-resource .dnd-icon-btn { position: absolute; top: 0; right: 0; width: 24px; height: 24px; }
 
 /* ------------------------------------------------------------ spellcasting */
 .dnd-casters { display: flex; flex-direction: column; gap: var(--dnd-s3); }
